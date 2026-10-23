@@ -3,13 +3,16 @@
 Server-side sessions in Redis for SPLENT products, through Flask-Session
 (config archetype). It is one of the session backends a product picks from;
 `splent_feature_session_filesystem` is the other. It requires
-`splent_feature_redis`, which provides the Redis service and `REDIS_URL`.
+`splent_feature_redis`, which runs the Redis server and says how to reach it.
 
 ## What it does
 
 When the app starts it sets Flask-Session to keep sessions in Redis:
 
-- `SESSION_TYPE = "redis"` and `SESSION_REDIS`, a client for `REDIS_URL`.
+- `SESSION_TYPE = "redis"` and `SESSION_REDIS`, a client for
+  `REDIS_SESSION_URL`: the server `splent_feature_redis` configures, with its
+  password, on the database it keeps for sessions. Tasks and anything else
+  stored in Redis live in other databases, so they never mix with sessions.
 - `SESSION_PERMANENT = False`, so a session ends with the browser unless a
   feature asks for more.
 - `SESSION_KEY_PREFIX = "<product>:"` and `SESSION_COOKIE_NAME =
@@ -19,13 +22,25 @@ When the app starts it sets Flask-Session to keep sessions in Redis:
 
 ## Configuration
 
-| Env var | Default | Purpose |
+Where the sessions live is `splent_feature_redis`'s to decide, so it is
+configured there: `REDIS_URL`, `REDIS_PASSWORD` and `REDIS_SESSION_DB`. This
+feature reads the result from `app.config`, never from the environment.
+
+| Setting | Source | Purpose |
 | --- | --- | --- |
-| `REDIS_URL` | from `splent_feature_redis`, else `redis://redis:6379` | Where the sessions are stored. |
-| `SPLENT_APP` | the app's package name | Product name used in the key prefix and the cookie name. |
+| `REDIS_SESSION_URL` | `app.config`, from `splent_feature_redis` | Where the sessions are stored, password and database included. |
+| `REDIS_URL` | `app.config`, from `splent_feature_redis` | Used when `REDIS_SESSION_URL` is missing, which is what `splent_feature_redis` 1.5 and earlier provide. |
+| `SPLENT_APP` | environment, else the app's package name | Product name used in the key prefix and the cookie name. |
+
+With neither URL in the configuration the app does not start, and the error
+names the missing feature. A guessed default would only move the failure to
+the first request.
 
 ## Tests
 
 ```bash
 splent feature:test splent_feature_session_redis
 ```
+
+The unit tests run `inject_config` against a bare Flask app with a mocked
+Redis client, so no server is needed.

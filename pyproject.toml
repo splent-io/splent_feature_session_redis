@@ -26,9 +26,10 @@ exclude = ["*.tests", "*.tests.*"]
 cli_version = "1.1.1"
 
 # ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Do not edit manually — re-run `splent feature:contract --write` to refresh.
-# Preserved across refreshes: description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis)
+# Run `splent feature:contract --write` to refresh it from the source.
+# A refresh keeps description, category, tags, env,
+# requires.features_manual (dependencies invisible to static analysis),
+# requires.features_optional (what the scan infers is added to it)
 # and provides.routes_manual (routes built from configuration at
 # registration time, which have no literal path to find in source).
 [tool.splent.contract]
@@ -37,7 +38,7 @@ archetype = "config"
 
 [tool.splent.contract.provides]
 routes     = []
-blueprints = []
+blueprints = ["session_redis_bp"]
 models     = []
 commands   = []
 hooks      = []
@@ -57,4 +58,4 @@ services  = []
 templates = []
 models    = []
 hooks     = []
-routes    = false
+routes    = true
