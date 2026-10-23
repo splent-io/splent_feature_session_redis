@@ -43,4 +43,7 @@ splent feature:test splent_feature_session_redis
 ```
 
 The unit tests run `inject_config` against a bare Flask app with a mocked
-Redis client, so no server is needed.
+Redis client, so no server is needed. One runs `splent_feature_redis`'s
+`inject_config` first, with the sessions on a database other than 0, so the
+two features cannot disagree on a key name without a test failing. Against a
+`splent_feature_redis` without a database per use (1.5), it is skipped.

@@ -2,9 +2,11 @@
 Unit tests for splent_feature_session_redis.
 
 inject_config runs against a bare Flask app with the configuration
-splent_feature_redis would have left in it. The Redis client is a mock
-standing in for redis.from_url, so nothing ever connects; where a URL is
-checked as the client reads it, redis-py parses it without connecting.
+splent_feature_redis would have left in it, and once after that feature's own
+inject_config, so a key that the two spell differently fails here. The Redis
+client is a mock standing in for redis.from_url, so nothing ever connects;
+where a URL is checked as the client reads it, redis-py parses it without
+connecting.
 """
 
 from unittest.mock import MagicMock, patch
@@ -58,6 +60,30 @@ def test_the_session_client_carries_the_password_and_the_database():
     connection = app.config["SESSION_REDIS"].connection_pool.connection_kwargs
     assert connection["password"] == "s3cret"
     assert connection["db"] == 0
+    assert connection["host"] == "splent_feature_redis"
+
+
+def test_sessions_land_where_the_redis_feature_puts_them(monkeypatch):
+    """Both features name REDIS_SESSION_URL, and the fallback to REDIS_URL
+    hides a misspelling on either side: sessions would go quietly back to
+    database 0. So the sessions go to 3 here, through splent_feature_redis's
+    own inject_config."""
+    redis_config = pytest.importorskip("splent_io.splent_feature_redis.config")
+    for key in ("REDIS_TASKS_DB", "REDIS_CACHE_DB"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("REDIS_URL", "redis://splent_feature_redis:6379")
+    monkeypatch.setenv("REDIS_PASSWORD", "s3cret")
+    monkeypatch.setenv("REDIS_SESSION_DB", "3")
+    app = Flask(__name__)
+    redis_config.inject_config(app)
+    if "REDIS_TASKS_URL" not in app.config:
+        pytest.skip("this splent_feature_redis predates a database per use")
+
+    config.inject_config(app)
+
+    connection = app.config["SESSION_REDIS"].connection_pool.connection_kwargs
+    assert connection["db"] == 3
+    assert connection["password"] == "s3cret"
     assert connection["host"] == "splent_feature_redis"
 
 
