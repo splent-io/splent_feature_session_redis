@@ -2,13 +2,16 @@
 Unit tests for splent_feature_session_redis.
 
 inject_config runs against a bare Flask app with the configuration
-splent_feature_redis would have left in it, and once after that feature's own
-inject_config, so a key that the two spell differently fails here. The Redis
+splent_feature_redis would have left in it, and once after that feature has
+configured the app as the loader does, so a key that the two spell
+differently fails here. The Redis
 client is a mock standing in for redis.from_url, so nothing ever connects;
 where a URL is checked as the client reads it, redis-py parses it without
 connecting.
 """
 
+import tomllib
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,6 +21,25 @@ from splent_io.splent_feature_session_redis import config
 
 SESSION_URL = "redis://:s3cret@splent_feature_redis:6379/0"
 TASKS_URL = "redis://:s3cret@splent_feature_redis:6379/1"
+
+
+def _resolve_redis(app):
+    """What the framework does right after splent_feature_redis's
+    inject_config: its declared REDIS_* settings, typed, in app.config."""
+    from splent_framework.params import runtime
+    from splent_framework.params.schema import read_pyproject
+
+    import splent_io.splent_feature_redis as redis_feature
+
+    pyproject = Path(redis_feature.__file__).resolve().parents[3] / "pyproject.toml"
+    if not pyproject.is_file():
+        pytest.skip("this splent_feature_redis ships no pyproject.toml")
+    registry = runtime.ParamRegistry()
+    registry.add(
+        read_pyproject("splent_feature_redis", tomllib.loads(pyproject.read_text()))
+    )
+    app.extensions[runtime.PARAMS_KEY] = registry
+    runtime.resolve_feature(app, "splent_io.splent_feature_redis")
 
 
 @pytest.fixture(autouse=True)
@@ -67,7 +89,7 @@ def test_sessions_land_where_the_redis_feature_puts_them(monkeypatch):
     """Both features name REDIS_SESSION_URL, and the fallback to REDIS_URL
     hides a misspelling on either side: sessions would go quietly back to
     database 0. So the sessions go to 3 here, through splent_feature_redis's
-    own inject_config."""
+    own configuration, as the loader runs it."""
     redis_config = pytest.importorskip("splent_io.splent_feature_redis.config")
     for key in ("REDIS_TASKS_DB", "REDIS_CACHE_DB"):
         monkeypatch.delenv(key, raising=False)
@@ -76,6 +98,11 @@ def test_sessions_land_where_the_redis_feature_puts_them(monkeypatch):
     monkeypatch.setenv("REDIS_SESSION_DB", "3")
     app = Flask(__name__)
     redis_config.inject_config(app)
+    if hasattr(redis_config, "derive_urls"):
+        # A splent_feature_redis that declares its settings: the framework
+        # resolves them, then its init_feature builds the URLs.
+        _resolve_redis(app)
+        redis_config.derive_urls(app)
     if "REDIS_TASKS_URL" not in app.config:
         pytest.skip("this splent_feature_redis predates a database per use")
 
