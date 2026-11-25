@@ -44,7 +44,7 @@ def _resolve_redis(app):
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    monkeypatch.setenv("SPLENT_APP", "uvlhub_splent")
+    monkeypatch.setenv("SPLENT_APP", "hub")
 
 
 @pytest.fixture
@@ -147,8 +147,8 @@ def test_sessions_are_kept_apart_per_product(from_url):
 
     config.inject_config(app)
 
-    assert app.config["SESSION_KEY_PREFIX"] == "uvlhub_splent:"
-    assert app.config["SESSION_COOKIE_NAME"] == "uvlhub_splent_session"
+    assert app.config["SESSION_KEY_PREFIX"] == "hub:"
+    assert app.config["SESSION_COOKIE_NAME"] == "hub_session"
     assert app.config["SESSION_PERMANENT"] is False
 
 
